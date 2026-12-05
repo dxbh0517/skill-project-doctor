@@ -1,0 +1,213 @@
+# new-project conventions profile (schema version 1)
+#
+# One file per developer or team. The new-project skills read it to decide
+# where a project lives, how it is named, and how its repo, hosting and data
+# are set up. It holds names, slugs and choices only: never tokens, passwords
+# or connection strings to real databases.
+#
+# Default location: ~/.config/new-project/profile.yaml
+# (override with NEW_PROJECT_PROFILE=/path/to/profile.yaml).
+# Validate: node <conventions-profile skill>/scripts/validate-profile.mjs <file>
+# Field reference: conventions-profile/references/schema.md
+#
+# Placeholders: {name} project name, {name_snake} name with "_" separators,
+# {tier}, {client}, {owner}, {env} (preview, staging, ...), {branch}, {dir}, {repo}.
+
+version: 1
+
+owner:
+  display_name: "Example Developer"     # copyright holder in LICENSE files
+
+paths:
+  code_root: ~/code                     # one short path, no spaces
+  default_tier: product
+  tiers:
+    product:
+      dir: products
+      description: has users or revenue
+      environments: [local, preview, staging, production]
+      visibility: private
+      license: proprietary
+      topics: [tier-product]
+    client:
+      dir: "clients/{client}"
+      description: client sites and internal tools
+      environments: [local, preview, production]
+      visibility: private
+      license: proprietary
+      topics: [tier-client, "client-{client}"]
+    oss:
+      dir: oss
+      description: open source, libraries, personal tools
+      environments: [local, preview, production]
+      visibility: public
+      license: MIT
+      topics: [tier-oss]
+    infra:
+      dir: infra
+      description: shared local services, scripts, templates
+      environments: [local]
+      visibility: private
+      license: none
+      topics: [tier-infra]
+
+naming:
+  pattern: "^[a-z][a-z0-9-]{1,38}[a-z0-9]$"   # folder = repo = hosting project name
+  folder: "{name}"
+  repo: "{name}"
+  hosting_project: "{name}"
+  database: "{name}"
+  cache: "{name}"
+  reserved: [test, tmp, infra, scratch]
+
+git:
+  host: github                          # github | gitlab
+  owner: example-user                   # user or organisation that owns new repos
+  owner_type: user                      # user | org
+  plan: free                            # github: free | pro | team | enterprise; gitlab: free | premium | ultimate
+  default_branch: main
+  merge:
+    squash_only: true
+    delete_branch_on_merge: true
+    squash_title: pr_title              # pr_title | commit_or_pr_title
+  dependency_updates: renovate          # renovate | dependabot | none
+  security_updates: true                # vulnerability alerts + automated security fixes
+  branch_protection: auto               # auto (only where the plan allows) | rulesets | none
+  pr_template: true
+  issue_templates: false
+  codeowners: false
+  commit_convention: conventional       # conventional | none
+  first_commit_message: "chore: scaffold {name}"
+
+toolchain:
+  language: node                        # node | python | go | rust | other
+  package_manager: pnpm                 # pnpm | npm | bun | yarn | uv | poetry | cargo | go
+  package_manager_version: "10"
+  versions:
+    node: "24"
+  task_runner: mise                     # mise | just | make | scripts
+  hooks: lefthook                       # lefthook | husky | pre-commit | none
+  secret_scanner: gitleaks              # gitleaks | trufflehog | none
+
+stacks:
+  default: nextjs                       # a built-in preset or one defined below
+  orm: prisma                           # prisma | drizzle | sqlalchemy | none
+  presets: {}                           # override or add scaffold commands, e.g.
+  #  nextjs: { scaffold: "pnpm create next-app@16 {dir} --ts --app --use-pnpm --disable-git --skip-install --yes" }
+
+ci:
+  provider: github-actions              # github-actions | gitlab-ci | none
+  template: verify.yml                  # file in templates.source, or "builtin"
+  check_name: verify                    # the job name the hosting gate waits for
+  monthly_minutes_budget: 2000
+
+hosting:
+  provider: vercel                      # vercel | netlify | cloudflare | fly | render | none
+  scope: example-team                   # team or account slug (not an id)
+  plan: hobby                           # vercel: hobby | pro | enterprise; others: see hosting-link references
+  region: iad1                          # functions region
+  production_branch: main
+  node_version: "24.x"
+  preview_protection: standard          # standard | all | none
+  automation_bypass: true               # secret for E2E against protected previews
+  features:
+    deployment_checks: false            # production waits for ci.check_name (paid on some hosts)
+    custom_environments: false          # staging as a custom environment (paid)
+    rolling_releases: false
+    skew_protection: false
+    web_analytics: true
+    speed_insights: false
+    observability_plus: false
+  domains:
+    production: ""                      # e.g. "{name}.example.com"; DNS changes always need confirmation
+    staging: ""
+
+database:
+  provider: neon                        # neon | supabase | planetscale | postgres | sqlite | none
+  provisioning: direct                  # marketplace (via the hosting provider) | direct | manual
+  region: aws-us-east-1                 # provider region (marketplace uses the hosting region code, e.g. iad1)
+  production_branch: main
+  staging_branch: staging
+  preview: branch-per-preview           # branch-per-preview | shared-nonprod | none
+  preview_data: schema-and-seed         # schema-and-seed | anonymised | production-copy
+  protect_production: true
+  history_retention_days: 1
+  preview_compute_min: 0.25
+  connect_development: false            # never hand local machines a hosted database
+
+cache:
+  provider: upstash                     # upstash | redis | none
+  provisioning: direct                  # marketplace | direct | manual
+  region: us-east-1
+  production: dedicated                 # dedicated | shared
+  nonprod: shared                       # shared | dedicated | none
+  nonprod_resource: nonprod             # name of the shared non-production database
+  key_prefix: "{name}:{env}:"           # previews add their branch: {name}:preview:{branch}:
+  preview_ttl_seconds: 604800
+
+environments:
+  rule: "Credentials never flow toward less-trusted environments; production data leaves production only after scrubbing."
+  local:
+    database: local-services
+    cache: local-services
+    email: mail-catcher
+    payments: test-mode
+  preview:
+    database: own-branch
+    cache: shared-nonprod-prefixed
+    email: sandbox
+    payments: test-mode
+  staging:
+    branch: staging
+    database: staging-branch
+    cache: shared-nonprod-prefixed
+    email: sandbox
+    payments: test-mode
+  production:
+    database: production-branch
+    cache: dedicated
+  migrate_on_deploy: [production, staging]
+
+local_services:
+  compose_file: ""                      # path to a shared compose file, or "" to use the companion template
+  compose_project: devservices
+  postgres: { host: 127.0.0.1, port: 5432, user: dev, password: dev, container: "" }
+  redis: { url: "redis://127.0.0.1:6379" }
+  upstash_rest: { url: "", token: "" }
+  mail: { smtp: "smtp://127.0.0.1:1025", ui: "http://127.0.0.1:8025" }
+  scripts:
+    ensure_db: ""                       # "" = project-bootstrap's ensure-db.sh copied into the repo
+    setup_env: ""
+    hooks_install: ""
+
+secrets:
+  source_of_truth: hosting              # hosting | 1password | doppler | infisical | other
+  local_file: .env.local
+  pull_command: ""                      # e.g. "vercel env pull .env.local --environment=development --yes"
+  guard: allow-list                     # allow-list | deny-list
+  prod_hosts_env: PROD_DB_HOSTS
+
+registry:
+  file: ~/code/registry.yaml            # owned by the project-registry skill
+  markdown: ~/code/REGISTRY.md
+
+license:
+  default: MIT
+  holder: "Example Developer"
+
+templates:
+  source: companions                    # a folder of templates, or "companions" (assets of the installed dxbh skills)
+  sync_command: ""                      # optional own tool, e.g. "~/code/infra/scripts/sync-templates {repo}"
+  files:
+    - { src: verify.yml, dest: .github/workflows/verify.yml, mode: managed }
+    - { src: lefthook.yml, dest: lefthook.yml, mode: managed }
+    - { src: mise.toml, dest: mise.toml, mode: managed }
+    - { src: guard-db.ts, dest: scripts/guard-db.ts, mode: managed }
+    - { src: renovate.json, dest: renovate.json, mode: managed }
+    - { src: env.ts, dest: src/env.ts, mode: starter }
+    - { src: .env.example, dest: .env.example, mode: starter }
+
+setup_log:
+  dir: .project                         # setup-log.md and project.yaml live here
+  commit: true
+  public_repos: commit                  # commit | gitignore (resource names are not secrets, but are visible)

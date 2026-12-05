@@ -1,0 +1,32 @@
+{
+  "name": "project-doctor",
+  "title": "Project Doctor",
+  "tagline": "Pass/fail checklist of a project against your profile, with a fix command per failure.",
+  "category": "qa",
+  "version": "1.0.0",
+  "harnesses": [
+    "claude-code",
+    "codex",
+    "cursor",
+    "t3-code"
+  ],
+  "requires": [
+    "node>=20",
+    "git",
+    "gh and hosting CLI (optional)"
+  ],
+  "works_with": [
+    "new-project",
+    "conventions-sync",
+    "repo-create",
+    "hosting-link",
+    "data-provision",
+    "infra-audit"
+  ],
+  "triggers": [
+    "check this project",
+    "is this repo set up right",
+    "doctor",
+    "why are my hooks not running"
+  ]
+}

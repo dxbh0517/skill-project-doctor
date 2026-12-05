@@ -1,0 +1,22 @@
+{
+  "should_trigger": [
+    "check this project against my conventions",
+    "is this repo set up right?",
+    "doctor ~/code/products/acme-notes",
+    "verify the new project is wired correctly: github, vercel, neon, upstash",
+    "why are my hooks not running in this worktree?",
+    "run the doctor across all my products and tell me which ones drifted",
+    "does this client site still match my profile? local checks only",
+    "after setup, confirm env scopes and the deployment check gate are right"
+  ],
+  "should_not_trigger": [
+    "audit my whole hosting setup across providers",
+    "fix the failing CI job",
+    "check every feature of the app works end to end",
+    "review this diff for bugs",
+    "start a new project",
+    "apply the templates to this repo",
+    "is the production site down?",
+    "make my dashboard look better"
+  ]
+}
